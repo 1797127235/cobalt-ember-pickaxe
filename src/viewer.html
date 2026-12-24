@@ -1,0 +1,27 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>钴蓝余烬 · 3D 钻石镐</title>
+<style>
+*{box-sizing:border-box}body{background:#060911;color:#ede9de;margin:0;font:14px system-ui}main{width:100vw;height:100dvh;background:radial-gradient(ellipse at 48% 50%,#152747 0%,#0a1020 48%,#050810 85%);touch-action:none;cursor:grab}canvas{display:block}header,footer{position:fixed;left:4vw;pointer-events:none}header{top:5vh}footer{bottom:4vh;color:#9faec8}h1{font:600 clamp(22px,3vw,50px) system-ui;letter-spacing:4px;margin:8px 0}small{font:bold 12px monospace;color:#f9bf72;letter-spacing:2px}nav{position:fixed;right:4vw;top:5vh;display:flex;gap:6px;flex-wrap:wrap}button{background:#101b2b;border:1px solid #2c3e59;border-radius:8px;color:#c4d4ea;padding:9px 14px;cursor:pointer}button:hover,button.on{background:#ffcc87;color:#121825}body.clean header,body.clean footer,body.clean nav{display:none}
+@media(max-width:760px){nav{top:auto;bottom:8vh;justify-content:center;left:4vw}button{padding:7px 9px}footer{bottom:2vh;font-size:12px}}
+</style><main></main><header><small>COBALT EMBER　/　01</small><h1>钴蓝余烬</h1>钻石镐　·　Java 版</header><nav></nav><footer>拖动旋转　 /　滚轮缩放　 /　双击复位　 /　H 隐藏界面</footer>
+<script>@lib</script><script>
+const model=@model, el=document.querySelector('main'),T=THREE,render=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,200),pivot=new T.Group(),obj=new T.Group();
+el.append(render.domElement);scene.add(pivot);pivot.add(obj);cam.position.z=60;
+const tex=new T.TextureLoader().load('data:image/png;base64,@tex',()=>{paint();window.ready=true});tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
+let material=new T.MeshStandardMaterial({map:tex,roughness:.83,metalness:.06});
+const rad=a=>a*Math.PI/180;
+for(let e of model.elements){
+ let g=new T.BoxGeometry(...e.to.map((x,i)=>x-e.from[i])),uv=g.attributes.uv;
+ ['east','west','up','down','south','north'].forEach((name,i)=>{
+ let [a,b,c,d]=e.faces[name].uv.map(x=>x/16);[[a,b],[c,b],[a,d],[c,d]].forEach(([x,y],j)=>uv.setXY(i*4+j,x,1-y))});
+ let mesh=new T.Mesh(g,material);mesh.position.set(...e.to.map((x,i)=>(x+e.from[i])/2-8));if(e.rotation)mesh.rotation.z=rad(e.rotation.angle);obj.add(mesh)
+}
+scene.add(new T.AmbientLight(0xffffff,1.45));
+for(let [x,y,z,c,k] of [[-4,8,6,0xfff2de,2.55],[5,1,-3,0x91bcff,2.6],[3,-5,3,0xc6dcff,.84]]){let l=new T.DirectionalLight(c,k);l.position.set(x,y,z);scene.add(l)}
+let zoom=1,az=31,tilt=15,roll=-36,hold=false;
+function paint(){let r=innerWidth/innerHeight,h=(hold?14:10.65)*Math.max(1,1/r)/zoom;cam.left=-h*r;cam.right=h*r;cam.top=h;cam.bottom=-h;cam.updateProjectionMatrix();pivot.rotation.set(rad(tilt),rad(az),0,'XYZ');obj.rotation.z=rad(roll);pivot.position.set(hold?h*r*.52:0,hold?-h*.38:0,0);render.render(scene,cam)}
+function resize(){render.setPixelRatio(Math.min(devicePixelRatio,2));render.setSize(innerWidth,innerHeight);paint()}
+let presets=[['斜视',31,15,-36],['正面',0,0,0],['侧面',76,9,0],['手持示意',-58,0,-18],['背面',153,-10,0]];
+function preset(i){[,az,tilt,roll]=presets[i];hold=i===3;zoom=hold?1.4:1;document.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',i===j));paint()}
+presets.forEach(([s],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=()=>preset(i);document.querySelector('nav').append(b)})
+let start;el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY,az,tilt]};el.onpointermove=e=>{if(start){az=start[2]+(e.clientX-start[0])*.55;tilt=start[3]+(e.clientY-start[1])*.55;paint()}};el.onpointerup=el.onpointercancel=()=>start=null;el.onwheel=e=>{zoom=Math.min(4,Math.max(.5,zoom*Math.exp(-e.deltaY*.001)));paint()};el.ondblclick=()=>preset(0);onkeydown=e=>{if(e.key.toLowerCase()==='h')document.body.classList.toggle('clean')};onresize=resize;resize();preset(0)
+</script></html>
