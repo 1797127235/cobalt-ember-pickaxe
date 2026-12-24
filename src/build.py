@@ -1,5 +1,6 @@
 from forge import forge, base64, Image, io, json, np, out, root, zipfile
 from PIL import ImageDraw
+import math
 from copy import deepcopy
 
 # Paths use item-space coordinates relative to the handle center and y=8.
@@ -71,7 +72,7 @@ def png(im):
 def textures(tool, atlas, cache):
     N = 60
     tiles = Image.new("RGB", (512 * 10, 512 * 6))
-    dust = Image.new("RGBA", (256 * 10, 128 * 6))
+
     rng = np.random.default_rng(450)
     p = rng.random((365, 8))
     raw = np.array(atlas, dtype=float)
@@ -136,9 +137,6 @@ def textures(tool, atlas, cache):
         elif m in ["shaft", "wrap"]:
             phase[sl] = 0.55 + 0.35 * v
             power[sl] = 0.28
-    bottom = {"sword": -3.4, "hoe": -3, "shovel": 1.4}.get(tool, -0.75)
-    scale = 256 / 26
-    sources = [path(tool, b, (-1) ** j) for j, (b, *_) in enumerate(p)]
     for frame in range(N):
         t = frame / N
         dt = (t - phase + 0.5) % 1 - 0.5
@@ -159,33 +157,149 @@ def textures(tool, atlas, cache):
             Image.fromarray(np.minimum(255, rgb).astype("uint8")),
             (frame % 10 * 512, frame // 10 * 512),
         )
-        a = Image.new("RGBA", (256, 128))
-        g = ImageDraw.Draw(a)
-        for j, (b, q, r, s, z, o, f, l) in enumerate(p):
-            side = (-1) ** j
-            u = 8 * b
-            birth = (0.04 + 0.085 * u + (r - 0.5) * (0.19 if j < 215 else 1)) % 1
-            age = ((t - birth) % 1) / (0.23 + 0.36 * z)
+    return tiles, phase, power
+
+
+def awaken(tool, tiles, cache, phase, power):
+    """Add a secondary sweep to existing UVs, retaining the original finish."""
+    tiles = tiles.copy()
+    c = cache
+    for (w, h, mat, side, sect), uv in c.items():
+        edge = (
+            tool == "sword"
+            and mat == "gold"
+            and h in (9.37, 0.16)
+            and w in (0.15, 0.38, 2.24, 0.36)
+        )
+        ridge = tool == "sword" and mat == "blade" and sect[2] == 0.13
+        if mat not in ["gold", "core"] and not (
+            mat == "blade" and (tool != "sword" or ridge)
+        ):
+            continue
+        x, y, X, Y = [int(q * 32) for q in uv]
+        u, v = np.meshgrid(
+            (np.arange(X - x) + 0.5) / (X - x), (np.arange(Y - y) + 0.5) / (Y - y)
+        )
+        for i in range(60):
+            t = i / 60
+            ox, oy = i % 10 * 512, i // 10 * 512
+            src = np.asarray(tiles.crop((ox + x, oy + y, ox + X, oy + Y)), float)
+            if mat == "blade" and tool != "sword":
+                pulse = np.exp(
+                    -((((2 * t - phase[y:Y, x:X] + 0.5) % 1 - 0.5) / 0.07) ** 2)
+                )
+                gain = (0.055 + 0.96 * pulse) * power[y:Y, x:X]
+            elif edge or ridge:
+                progress = (
+                    0.87 - v * 0.79
+                    if h == 9.37
+                    else (0.93 + 0.066 * (1 - u) if edge else 0.89 - v * 0.46)
+                )
+                pulse = np.exp(-((((t * 2 - progress + 0.5) % 1 - 0.5) / 0.095) ** 2))
+                gain = (0.36 if edge else 0.16) + pulse * 1.12
+            elif mat == "core":
+                index = round((0.48 - h) / 0.065) if 0.27 < h < 0.5 else -1
+                gain = 0.23 + 1.15 * np.exp(
+                    -((((t * 2 - 0.21 - index * 0.069 + 0.5) % 1 - 0.5) / 0.11) ** 2)
+                )
+            else:
+                gain = 0.08 + 0.41 * np.exp(
+                    -((((t * 2 - u * 0.14 + 0.5) % 1 - 0.5) / 0.075) ** 2)
+                )
+            glow = np.asarray(gain)[..., None] * [133, 84, 28] + np.maximum(
+                np.asarray(gain) - 0.6, 0
+            )[..., None] * [55, 88, 126]
+            tiles.paste(
+                Image.fromarray(np.minimum(255, src + glow).astype("uint8")),
+                (x + ox, y + oy),
+            )
+    return png(tiles)
+
+
+def sparks(tool, awake):
+    rng = np.random.default_rng(520)
+    count = 1550 if awake else 64
+    seeds = rng.random((count, 9))
+    origins = [path(tool, u, 1 if i % 2 else -1) for i, (u, *_) in enumerate(seeds)]
+    frames = []
+    sheet = Image.new("RGBA", (5120, 1536))
+    for f in range(60):
+        t = f / 60
+        im = Image.new("RGBA", (512, 256))
+        g = ImageDraw.Draw(im)
+        pts = []
+        for i, (u, v, q, l, b, h, m, k, j) in enumerate(seeds):
+            side = 1 if i % 2 else -1
+            speed = 2 if awake else 1
+            birth = (
+                ((0.05 + 0.66 * u + (i // 2) % speed + (b - 0.5) * 0.24) / speed)
+                if awake and i % 5 < 2
+                else b
+            )
+            age = ((t - birth) % 1) / (0.19 + 0.23 * l if awake else 0.19 + 0.16 * l)
             if age >= 1:
                 continue
-            sx, sy = sources[j]
-            x = 128 + scale * (
-                sx
-                + np.sign(sx) * (age * (q * 3 - 0.45) + 0.37 * np.sin(age * 6 + o * 6))
+            envelope = min(1, age * 9, (1 - age) * 2.45)
+            fade = envelope * (0.7 + 0.3 * math.sin(11 * age + 6 * k) ** 2)
+            x0 = 1.5 * min(1, (1 - u) * 6)
+            x = side * (
+                x0
+                + (
+                    0.15
+                    + age * (0.5 + q**2 * 4.3)
+                    + age * 0.54 * math.sin(6 * v + age * 7)
+                )
+                * (1 if awake else 0.6)
             )
-            y = 128 - scale * (sy - bottom + age * (1.2 + s * 2.1) + (l - 0.5) * 1.4)
-            fade = min(1, age * 10, (1 - age) * 2.1)
-            if fade < 0.17:
+            y = (
+                -2.02
+                + 10.98 * u
+                + age * (1.4 + 2.2 * v)
+                + 0.16 * math.sin(age * 9 + q * 6)
+            )
+            if tool != "sword":
+                sx, sy = origins[i]
+                # Flow out from the contour. The axe and hoe only cut to the left.
+                direction = side if tool in ("pickaxe", "shovel") else -1
+                drift = age * (0.6 + q * q * 3.5) + 0.42 * age * math.sin(
+                    age * 6 + v * 6
+                )
+                x = sx + direction * (drift + 0.06) * (1 if awake else 0.55)
+                y = sy + age * (1.05 + 2.55 * v) + 0.24 * math.sin(age * 7 + q * 6)
+            z = (j - 0.5) * (1.8 + age * 3)
+            if y > 11.5:
+                fade *= max(0, 12.45 - y)
+            if fade < 0.08:
                 continue
-            color = (255, 197, 96) if f < 0.46 else (66, 143, 255)
-            rr = int(fade * (1.1 if j % 6 else 2.1))
-            g.rectangle(
-                (int(x), int(y), int(x) + rr, int(y) + rr),
-                fill=tuple(int(ch * fade) for ch in color) + (255,),
+            gold = h < 0.40
+            color = (
+                (255, 191, 82)
+                if gold
+                else ((108, 184, 255) if h > 0.83 else (40, 113, 255))
             )
-        dust.paste(a, (frame % 10 * 256, frame // 10 * 128))
-
-    return png(tiles), png(dust), bottom
+            size = (0.065 + 0.132 * m**4) if awake else (0.06 + 0.06 * m)
+            lum = fade * (1 if awake else 0.64)
+            pts.append(
+                [
+                    int(x * 100),
+                    int(y * 100),
+                    int(z * 100),
+                    int(size * 1000),
+                    *[int(c * lum) for c in color],
+                ]
+            )
+            if fade < 0.27:
+                continue
+            px = round(256 + x * 512 / 34)
+            py = round((12.5 - y) * 256 / 17)
+            r = int(size * 512 / 34 * min(fade * 1.6, 1))
+            g.rectangle(
+                [px, py, px + r, py + r],
+                fill=tuple(int(c * lum) for c in color) + (255,),
+            )
+        frames.append(pts)
+        sheet.paste(im, (f % 10 * 512, f // 10 * 256))
+    return png(sheet), frames
 
 
 def build():
@@ -193,48 +307,70 @@ def build():
     files = {}
     for tool in paths:
         model, atlas, cache = forge(tool)
-        metal, particles, bottom = textures(tool, atlas, cache)
-        previews[tool] = dict(
-            model=model, texture=base64.b64encode(metal).decode(), path=paths[tool]
-        )
-        game = deepcopy(model)
-        name = "ember_" + tool
-        game["textures"] = {
-            "metal": "minecraft:item/" + name,
-            "particle": "minecraft:item/" + name,
-            "dust": "minecraft:item/" + name + "_dust",
-        }
-        for z in [7.31, 8.69]:
-            game["elements"].append(
-                {
-                    "from": [-5, 8 + bottom, z],
-                    "to": [21, 21 + bottom, z],
-                    "shade": False,
-                    "faces": {
-                        side: {
-                            "texture": "#dust",
-                            "uv": (
-                                [0, 0, 16, 16] if side == "south" else [16, 0, 0, 16]
-                            ),
-                        }
-                        for side in ["north", "south"]
-                    },
-                }
-            )
+        tiles, phase, power = textures(tool, atlas, cache)
+        previews[tool] = dict(model=model, path=paths[tool])
         item = "diamond_" + tool
-        files["models/item/" + item + ".json"] = json.dumps(game, indent=2)
-        files["items/" + item + ".json"] = json.dumps(
-            {"model": {"type": "minecraft:model", "model": "minecraft:item/" + item}}
-        )
-        for n, im, w, h in [
-            (name, metal, 512, 512),
-            (name + "_dust", particles, 256, 128),
-        ]:
-            key = "textures/item/" + n + ".png"
-            files[key] = im
-            files[key + ".mcmeta"] = json.dumps(
-                {"animation": dict(width=w, height=h, frametime=1, interpolate=False)}
+        choices = {}
+        for active in (False, True):
+            variant = "awake" if active else "normal"
+            target = item + ("_awake" if active else "")
+            name = "ember_" + target
+            choices["on_true" if active else "on_false"] = {
+                "type": "minecraft:model",
+                "model": "minecraft:item/" + target,
+            }
+            metal = awaken(tool, tiles, cache, phase, power) if active else png(tiles)
+            particles, frames = sparks(tool, active)
+            previews[tool][variant] = dict(
+                texture=base64.b64encode(metal).decode(), sparks=frames
             )
+            game = deepcopy(model)
+            bottom = -4.5
+            game["textures"] = {
+                "metal": "minecraft:item/" + name,
+                "particle": "minecraft:item/" + name,
+                "dust": "minecraft:item/" + name + "_dust",
+            }
+            for z in [7.31, 8.69]:
+                game["elements"].append(
+                    {
+                        "from": [-9, 8 + bottom, z],
+                        "to": [25, 25 + bottom, z],
+                        "shade": False,
+                        "faces": {
+                            side: {
+                                "texture": "#dust",
+                                "uv": (
+                                    [0, 0, 16, 16]
+                                    if side == "south"
+                                    else [16, 0, 0, 16]
+                                ),
+                            }
+                            for side in ["north", "south"]
+                        },
+                    }
+                )
+            files["models/item/" + target + ".json"] = json.dumps(game, indent=2)
+            for tag, im, height in [
+                (name, metal, 512),
+                (name + "_dust", particles, 256),
+            ]:
+                key = "textures/item/" + tag + ".png"
+                files[key] = im
+                files[key + ".mcmeta"] = json.dumps(
+                    dict(animation=dict(width=512, height=height, frametime=1))
+                )
+        files["items/" + item + ".json"] = json.dumps(
+            dict(
+                model=dict(
+                    type="minecraft:condition",
+                    property="minecraft:has_component",
+                    component="minecraft:enchantments",
+                    ignore_default=True,
+                    **choices,
+                )
+            )
+        )
         print(tool, len(model["elements"]), flush=True)
     for version, num in [
         ("1.21.4", 46),
@@ -253,7 +389,7 @@ def build():
                                 if isinstance(num, int)
                                 else {"min_format": num, "max_format": num}
                             ),
-                            "description": "Cobalt Ember | Animated 3D Diamond Tools",
+                            "description": "Cobalt Ember | Enchantment Surge",
                         }
                     }
                 ),
@@ -273,7 +409,7 @@ def viewer(previews):
     )
     (out / "EmberFlow.html").write_text(
         tpl.replace("@lib", vendor)
-        .replace("@tools", json.dumps(previews))
+        .replace("@tools", json.dumps(previews, separators=(",", ":")))
         .replace("@fx", (root / "src/fx.js").read_text()),
         encoding="utf-8",
     )
