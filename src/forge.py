@@ -339,13 +339,18 @@ def forge(tool):
     )
     for hand, s in [("right", 1), ("left", -1)]:
         model["display"]["firstperson_" + hand + "hand"] = pose(
-            [0, -58 * s, (-7 if tool == "pickaxe" else -18) * s],
-            [-2.1, 3.05, -1.12] if tool == "pickaxe" else [-1.25, 3.4, -0.65],
+            [0, -58 * s, -18 * s],
+            [-1.25, 3.4, -0.65],
             0.624,
         )
         model["display"]["thirdperson_" + hand + "hand"] = pose(
             [0, -90 * s, -12 * s], [0, 2.8, 1], 0.89
         )
+    if tool == "pickaxe":
+        for hand, side in [("right", 1), ("left", -1)]:
+            model["display"]["firstperson_" + hand + "hand"] = pose(
+                [0, -48 * side, -7 * side], [-2.4, 3.05, -1.12], 0.5928
+            )
     if tool == "sword":
         model["display"]["gui"] = pose([6, -12, -44], [-0.5, -0.6, 0], 1.03)
         for hand, side in [("right", 1), ("left", -1)]:
