@@ -1,0 +1,52 @@
+"""Validate item references, geometry and animated sprites for both releases."""
+
+from pathlib import Path
+from io import BytesIO
+import json
+import zipfile
+from PIL import Image
+
+dist = Path(__file__).resolve().parents[1] / "dist"
+base = "assets/minecraft/"
+for version, number in (("1.21.4", 46), ("1.21.5", 55)):
+    with zipfile.ZipFile(dist / f"EmberFlow-{version}.zip") as pack:
+        assert pack.testzip() is None
+        assert json.loads(pack.read("pack.mcmeta"))["pack"]["pack_format"] == number
+        for name in ("axe", "shovel", "hoe", "pickaxe"):
+            item = json.loads(pack.read(base + f"items/diamond_{name}.json"))["model"]
+            assert item["model"] == f"minecraft:item/diamond_{name}"
+            model = json.loads(pack.read(base + f"models/item/diamond_{name}.json"))
+            for element in model["elements"]:
+                assert all(
+                    -16 <= a <= b <= 32 for a, b in zip(element["from"], element["to"])
+                )
+                assert element.get("rotation", {}).get("angle", 0) in (
+                    0,
+                    22.5,
+                    -22.5,
+                    45,
+                    -45,
+                )
+                for face in element["faces"].values():
+                    assert face["texture"][1:] in model["textures"]
+                    assert all(0 <= value <= 16 for value in face["uv"])
+            for kind in ("metal", "dust"):
+                texture = model["textures"][kind].removeprefix("minecraft:")
+                key = base + "textures/" + texture + ".png"
+                image = Image.open(BytesIO(pack.read(key)))
+                anim = json.loads(pack.read(key + ".mcmeta"))["animation"]
+                w, h = anim["width"], anim["height"]
+                assert image.size == (10 * w, 6 * h) and anim["frametime"] == 1
+                if kind == "dust":
+                    assert image.getchannel("A").getextrema() == (0, 255)
+                assert (
+                    len(
+                        {
+                            hash(image.crop((x, y, x + w, y + h)).tobytes())
+                            for x in range(0, image.width, w)
+                            for y in range(0, image.height, h)
+                        }
+                    )
+                    == 60
+                )
+            print(version, name, "OK")
