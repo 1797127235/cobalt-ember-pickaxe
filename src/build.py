@@ -4,6 +4,15 @@ from copy import deepcopy
 
 # Paths use item-space coordinates relative to the handle center and y=8.
 paths = {
+    "sword": [
+        [0, -2.8],
+        [1.36, -0.88],
+        [1.48, 1],
+        [1.48, 3],
+        [1.48, 5],
+        [1.48, 7],
+        [0, 8.98],
+    ],
     "axe": [
         [0, 5.4],
         [-3.3, 6.5],
@@ -50,7 +59,7 @@ def path(tool, u, side):
     f = u * (len(points) - 1)
     i = min(int(f), len(points) - 2)
     x, y = np.array(points[i]) * (1 - f + i) + np.array(points[i + 1]) * (f - i)
-    return (side * x if tool in ("shovel", "pickaxe") else x), y
+    return (side * x if tool in ("shovel", "pickaxe", "sword") else x), y
 
 
 def png(im):
@@ -87,7 +96,9 @@ def textures(tool, atlas, cache):
             theta = np.deg2rad(angle)
             xx = cx - 8 + dx * np.cos(theta) - dy * np.sin(theta)
             yy = cy - 8 + dx * np.sin(theta) + dy * np.cos(theta)
-            if tool == "axe":
+            if tool == "sword":
+                progress = (yy + 2.8) / 11.78
+            elif tool == "axe":
                 progress = np.where(
                     xx > -4, 0.27 * (-xx) / 4, 0.28 + 0.72 * (7.7 - yy) / 6.7
                 )
@@ -101,6 +112,19 @@ def textures(tool, atlas, cache):
                 progress = (abs(xx) + np.maximum(0, 5.9 - yy) * 0.55) / 10.6
             phase[sl] = 0.05 + 0.66 * np.clip(progress, 0, 1)
             power[sl] = 0.91 if s == "up" else 0.38 + 0.66 * np.exp(-v * 3.3)
+        elif (
+            tool == "sword"
+            and m == "gold"
+            and w in (0.15, 0.38, 2.24, 0.36)
+            and h in (9.37, 0.16)
+        ):
+            phase[sl] = (
+                0.05
+                + 0.66
+                * ((9.88 - 9.37 * v) if h == 9.37 else (11.65 - 1.58 * u))
+                / 11.78
+            )
+            power[sl] = 1.25
         elif tool == "hoe" and m == "gold" and w in (0.16, 0.39):
             phase[sl] = 0.44 + 0.16 * v if w == 0.16 else 0.65 + 0.06 * v
             power[sl] = 1.1
@@ -112,7 +136,7 @@ def textures(tool, atlas, cache):
         elif m in ["shaft", "wrap"]:
             phase[sl] = 0.55 + 0.35 * v
             power[sl] = 0.28
-    bottom = {"hoe": -3, "shovel": 1.4}.get(tool, -0.75)
+    bottom = {"sword": -3.4, "hoe": -3, "shovel": 1.4}.get(tool, -0.75)
     scale = 256 / 26
     sources = [path(tool, b, (-1) ** j) for j, (b, *_) in enumerate(p)]
     for frame in range(N):
@@ -212,14 +236,23 @@ def build():
                 {"animation": dict(width=w, height=h, frametime=1, interpolate=False)}
             )
         print(tool, len(model["elements"]), flush=True)
-    for version, num in [("1.21.4", 46), ("1.21.5", 55)]:
+    for version, num in [
+        ("1.21.4", 46),
+        ("1.21.5", 55),
+        ("1.21.10", [69, 0]),
+        ("26.3", [97, 1]),
+    ]:
         with zipfile.ZipFile(out / ("EmberFlow-" + version + ".zip"), "w", 8) as z:
             z.writestr(
                 "pack.mcmeta",
                 json.dumps(
                     {
                         "pack": {
-                            "pack_format": num,
+                            **(
+                                {"pack_format": num}
+                                if isinstance(num, int)
+                                else {"min_format": num, "max_format": num}
+                            ),
                             "description": "Cobalt Ember | Animated 3D Diamond Tools",
                         }
                     }

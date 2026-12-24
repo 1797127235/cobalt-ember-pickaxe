@@ -4,12 +4,12 @@
 @media(max-width:760px){nav{top:auto;bottom:8vh;justify-content:center;left:4vw}button{padding:7px 9px}footer{bottom:2vh;font-size:12px}}
 aside{position:fixed;bottom:5vh;right:4vw;display:flex;gap:7px}body.clean aside{display:none}nav{max-width:62vw;justify-content:flex-end}
 @media(max-width:900px){aside{top:3vh;bottom:auto;flex-wrap:wrap;max-width:43vw;justify-content:flex-end}nav{bottom:8vh;top:auto;left:4vw;justify-content:center;max-width:none}footer{font-size:11px;bottom:2vh}}
-</style><main></main><header><small>COBALT EMBER　/　03</small><h1>钴蓝余烬</h1><span id="title">钻石斧</span>　·　流光与星尘</header><aside></aside><nav></nav><footer>拖动旋转　 /　滚轮缩放　 /　双击复位　 /　H 隐藏界面</footer>
+</style><main></main><header><small>COBALT EMBER　/　03</small><h1>钴蓝余烬</h1><span id="title">钻石剑</span>　·　流光与星尘</header><aside></aside><nav></nav><footer>拖动旋转　 /　滚轮缩放　 /　双击复位　 /　H 隐藏界面</footer>
 <script>@lib</script><script>
 const tools=@tools, el=document.querySelector('main'),T=THREE,render=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,200),pivot=new T.Group(),obj=new T.Group();
 el.append(render.domElement);scene.add(pivot);pivot.add(obj);cam.position.z=60;
-let tool='axe', generation=0;
-const labels={axe:'钻石斧',shovel:'钻石锹',hoe:'钻石锄',pickaxe:'钻石镐'};
+let tool='sword', generation=0;
+const labels={sword:'钻石剑',axe:'钻石斧',shovel:'钻石锹',hoe:'钻石锄',pickaxe:'钻石镐'};
 const tile=document.createElement('canvas');tile.width=tile.height=512;
 const surface=tile.getContext('2d'),tex=new T.CanvasTexture(tile);
 tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;

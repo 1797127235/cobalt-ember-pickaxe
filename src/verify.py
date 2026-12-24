@@ -1,4 +1,4 @@
-"""Validate item references, geometry and animated sprites for both releases."""
+"""Validate item references, geometry and animated sprites for all releases."""
 
 from pathlib import Path
 from io import BytesIO
@@ -8,11 +8,20 @@ from PIL import Image
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 base = "assets/minecraft/"
-for version, number in (("1.21.4", 46), ("1.21.5", 55)):
+for version, number in (
+    ("1.21.4", 46),
+    ("1.21.5", 55),
+    ("1.21.10", [69, 0]),
+    ("26.3", [97, 1]),
+):
     with zipfile.ZipFile(dist / f"EmberFlow-{version}.zip") as pack:
         assert pack.testzip() is None
-        assert json.loads(pack.read("pack.mcmeta"))["pack"]["pack_format"] == number
-        for name in ("axe", "shovel", "hoe", "pickaxe"):
+        meta = json.loads(pack.read("pack.mcmeta"))["pack"]
+        if isinstance(number, int):
+            assert meta["pack_format"] == number
+        else:
+            assert meta["min_format"] == meta["max_format"] == number
+        for name in ("sword", "axe", "shovel", "hoe", "pickaxe"):
             item = json.loads(pack.read(base + f"items/diamond_{name}.json"))["model"]
             assert item["model"] == f"minecraft:item/diamond_{name}"
             model = json.loads(pack.read(base + f"models/item/diamond_{name}.json"))

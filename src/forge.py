@@ -86,6 +86,56 @@ def make_head(tool, box):
                 part(x, 13.1, 0.29, 0.29, 0.12, "core", 45, z)
 
 
+def sword(box):
+    """Double-edged blade, stepped bevels and a swept crossguard."""
+
+    def part(x, y, w, h, d, m, angle=0, z=0):
+        box(8 + x, y, 8 + z, w, h, d, m, angle, x < 0)
+
+    part(0, 2.94, 0.92, 4.7, 0.95, "shaft")
+    for j in range(5):
+        part(0, 1.4 + 0.62 * j, 1.04, 0.44, 1.1, "wrap")
+    for y in (1.05, 4.12):
+        part(0, y, 1.36, 0.26, 1.32, "gold")
+    part(0, 0.74, 1.21, 1.21, 1.25, "rim", 45)
+    part(0, 5.05, 3.5, 0.87, 1.44, "onyx")
+    part(0, 10.68, 1.78, 10.5, 1.05, "blade")
+    part(0, 15.82, 1.83, 1.83, 0.82, "blade", 45)
+    for side in (-1, 1):
+
+        def wing(x, y, w, h, d, m, angle=0):
+            part(side * x, y, w, h, d, m, side * angle)
+
+        # Blade shoulders, long bevel and a gold cutting line.
+        wing(1.13, 10.44, 0.62, 9.43, 0.68, "blade")
+        wing(1.48, 10.36, 0.15, 9.37, 0.38, "gold")
+        wing(0.81, 15.68, 1.93, 0.84, 0.62, "blade", -45)
+        wing(0.76, 16.05, 2.24, 0.16, 0.36, "gold", -45)
+        wing(1.47, 6.26, 0.62, 1.86, 0.89, "rim", -22.5)
+        wing(1.72, 6.06, 0.17, 1.48, 0.92, "gold", -22.5)
+        wing(2.3, 5.48, 2.5, 0.84, 1.26, "rim", 22.5)
+        wing(2.43, 5.13, 2.37, 0.21, 1.31, "gold", 22.5)
+        wing(3.45, 6.12, 1.17, 0.65, 0.96, "blade", 45)
+        wing(3.9, 6.62, 0.62, 0.42, 0.72, "gold", 45)
+        wing(1.61, 5.1, 0.3, 1.23, 1.49, "gold", 22.5)
+        for size, z, mat in [
+            (1.96, 0.74, "rim"),
+            (1.62, 0.86, "gold"),
+            (1.32, 0.97, "onyx"),
+            (0.84, 1.07, "core"),
+        ]:
+            part(0, 5.16, size, size, 0.17, mat, 45, side * z)
+        part(0, 0.74, 0.68, 0.68, 0.16, "gold", 45, side * 0.65)
+        part(0, 0.74, 0.38, 0.38, 0.12, "core", 45, side * 0.77)
+        part(0, 10.71, 0.56, 8.76, 0.14, "onyx", 0, side * 0.54)
+        part(0, 12.82, 0.13, 5.46, 0.12, "blade", 0, side * 0.64)
+        for j in range(4):
+            size = 0.48 - 0.065 * j
+            part(0, 7.2 + 0.84 * j, size, size, 0.14, "core", 45, side * 0.65)
+        for x in (-1, 1):
+            part(x * 2.57, 5.61, 0.39, 0.39, 0.16, "core", 45, side * 0.65)
+
+
 def forge(tool):
     R = np.random.default_rng(315)
     B = bayer(4)
@@ -192,81 +242,84 @@ def forge(tool):
             e["rotation"] = {"origin": p, "axis": "z", "angle": angle}
         E.append(e)
 
-    box(
-        8,
-        6.10 if tool == "shovel" else 7.68,
-        8,
-        1.02,
-        11.14 if tool == "shovel" else 14.3,
-        1.02,
-        "shaft",
-    )
-    for j in range(8):
-        box(8, 1.95 + 0.72 * j, 8, 1.16, 0.49, 1.15, "wrap")
-    for y in [0.8, 1.38, 7.52, 8.13] + (
-        [9.25] if tool == "shovel" else [10.85, 11.41, 14.85]
-    ):
-        box(8, y, 8, 1.4, 0.28, 1.38, "gold")
-    box(8, 1.09, 8, 1.56, 0.34, 1.54, "onyx")
-    box(8, 0.5, 8, 1, 0.48, 1, "rim")
-    box(8, 7.84, 8, 1.56, 0.35, 1.52, "onyx")
-    if tool != "shovel":
-        box(8, 11.15, 8, 1.68, 0.34, 1.63, "rim")
-    if tool != "shovel":
-        box(8, 15.21, 8, 1.2, 0.48, 1.22, "rim")
-        box(8, 13.06, 8, 3.1, 2.72, 2.26, "onyx")
-    make_head(tool, box)
-    for sign in (-1, 1):
+    if tool == "sword":
+        sword(box)
+    else:
+        box(
+            8,
+            6.10 if tool == "shovel" else 7.68,
+            8,
+            1.02,
+            11.14 if tool == "shovel" else 14.3,
+            1.02,
+            "shaft",
+        )
+        for j in range(8):
+            box(8, 1.95 + 0.72 * j, 8, 1.16, 0.49, 1.15, "wrap")
+        for y in [0.8, 1.38, 7.52, 8.13] + (
+            [9.25] if tool == "shovel" else [10.85, 11.41, 14.85]
+        ):
+            box(8, y, 8, 1.4, 0.28, 1.38, "gold")
+        box(8, 1.09, 8, 1.56, 0.34, 1.54, "onyx")
+        box(8, 0.5, 8, 1, 0.48, 1, "rim")
+        box(8, 7.84, 8, 1.56, 0.35, 1.52, "onyx")
+        if tool != "shovel":
+            box(8, 11.15, 8, 1.68, 0.34, 1.63, "rim")
+        if tool != "shovel":
+            box(8, 15.21, 8, 1.2, 0.48, 1.22, "rim")
+            box(8, 13.06, 8, 3.1, 2.72, 2.26, "onyx")
+        make_head(tool, box)
+        for sign in (-1, 1):
 
-        def wing(x, y, w, h, d, m, angle=0):
-            box(8 + sign * x, y, 8, w, h, d, m, -sign * angle, sign < 0)
+            def wing(x, y, w, h, d, m, angle=0):
+                box(8 + sign * x, y, 8, w, h, d, m, -sign * angle, sign < 0)
 
-        if tool == "pickaxe":
-            wing(2.3, 13.13, 2.44, 2.08, 1.8, "blade")
-            wing(3.26, 13.12, 0.33, 2.29, 1.95, "gold")
-            wing(4.45, 12.62, 2.55, 1.78, 1.49, "blade", 22.5)
-            wing(5.66, 11.9, 1.88, 1.4, 1.23, "blade", 45)
-            wing(6.62, 10.9, 1.62, 1.05, 1, "blade", 45)
-            wing(7.33, 9.82, 1.54, 0.64, 0.69, "blade", 45)
-            wing(7.89, 9.13, 0.98, 0.34, 0.4, "gold", 45)
-            wing(2.17, 12.15, 1.55, 0.29, 1.9, "rim")
-            wing(1.42, 13.06, 0.25, 2.83, 2.43, "gold")
-            wing(2.08, 14.30, 1.5, 0.4, 1.53, "rim")
-            wing(1.97, 14.56, 1.12, 0.16, 1.3, "gold")
-            wing(1.25, 11.96, 0.9, 0.49, 1.94, "rim", 45)
-        elif tool != "shovel":
-            wing(1.42, 13.06, 0.25, 2.83, 2.43, "gold")
-            wing(1.25, 11.96, 0.9, 0.49, 1.94, "rim", 45)
-        for size, depth, m in [
-            (2.21, 1.19, "rim"),
-            (1.86, 1.31, "onyx"),
-            (1.44, 1.42, "gold"),
-            (1.12, 1.53, "onyx"),
-            (0.74, 1.64, "core"),
-        ]:
-            box(
-                8,
-                10.7 if tool == "shovel" else 13.08,
-                8 + sign * depth,
-                size,
-                size,
-                0.17,
-                m,
-                45,
-            )
-        for y in [1.08, 7.84] if tool == "shovel" else [1.08, 7.84, 11.15]:
-            box(8, y, 8 + sign * 0.8, 0.43, 0.43, 0.16, "core", 45)
-        for j in range(0 if tool == "shovel" else 3):
-            box(
-                8,
-                10.37 - j * 0.54,
-                8 + sign * 0.52,
-                0.26,
-                0.26,
-                0.065,
-                "gold" if not j else "rim",
-                45,
-            )
+            if tool == "pickaxe":
+                wing(2.3, 13.13, 2.44, 2.08, 1.8, "blade")
+                wing(3.26, 13.12, 0.33, 2.29, 1.95, "gold")
+                wing(4.45, 12.62, 2.55, 1.78, 1.49, "blade", 22.5)
+                wing(5.66, 11.9, 1.88, 1.4, 1.23, "blade", 45)
+                wing(6.62, 10.9, 1.62, 1.05, 1, "blade", 45)
+                wing(7.33, 9.82, 1.54, 0.64, 0.69, "blade", 45)
+                wing(7.89, 9.13, 0.98, 0.34, 0.4, "gold", 45)
+                wing(2.17, 12.15, 1.55, 0.29, 1.9, "rim")
+                wing(1.42, 13.06, 0.25, 2.83, 2.43, "gold")
+                wing(2.08, 14.30, 1.5, 0.4, 1.53, "rim")
+                wing(1.97, 14.56, 1.12, 0.16, 1.3, "gold")
+                wing(1.25, 11.96, 0.9, 0.49, 1.94, "rim", 45)
+            elif tool != "shovel":
+                wing(1.42, 13.06, 0.25, 2.83, 2.43, "gold")
+                wing(1.25, 11.96, 0.9, 0.49, 1.94, "rim", 45)
+            for size, depth, m in [
+                (2.21, 1.19, "rim"),
+                (1.86, 1.31, "onyx"),
+                (1.44, 1.42, "gold"),
+                (1.12, 1.53, "onyx"),
+                (0.74, 1.64, "core"),
+            ]:
+                box(
+                    8,
+                    10.7 if tool == "shovel" else 13.08,
+                    8 + sign * depth,
+                    size,
+                    size,
+                    0.17,
+                    m,
+                    45,
+                )
+            for y in [1.08, 7.84] if tool == "shovel" else [1.08, 7.84, 11.15]:
+                box(8, y, 8 + sign * 0.8, 0.43, 0.43, 0.16, "core", 45)
+            for j in range(0 if tool == "shovel" else 3):
+                box(
+                    8,
+                    10.37 - j * 0.54,
+                    8 + sign * 0.52,
+                    0.26,
+                    0.26,
+                    0.065,
+                    "gold" if not j else "rim",
+                    45,
+                )
 
     def pose(r, t, s):
         return dict(rotation=r, translation=t, scale=[s] * 3)
@@ -291,4 +344,13 @@ def forge(tool):
         model["display"]["thirdperson_" + hand + "hand"] = pose(
             [0, -90 * s, -12 * s], [0, 2.8, 1], 0.89
         )
+    if tool == "sword":
+        model["display"]["gui"] = pose([6, -12, -44], [-0.5, -0.6, 0], 1.03)
+        for hand, side in [("right", 1), ("left", -1)]:
+            model["display"]["firstperson_" + hand + "hand"] = pose(
+                [0, -42 * side, -16 * side], [1.1, 3, 1], 0.8
+            )
+            model["display"]["thirdperson_" + hand + "hand"] = pose(
+                [0, -90 * side, -12 * side], [0, 4.6, 1], 0.89
+            )
     return model, atlas, cache

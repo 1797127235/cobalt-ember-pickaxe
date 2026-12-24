@@ -2,7 +2,7 @@ let bg=document.createElement("canvas");bg.width=bg.height=512;let bc=bg.getCont
 function trace(u,s){
  const path=tools[tool].path,f=u*(path.length-1),i=Math.min(path.length-2,Math.floor(f)),a=f-i;
  let x=path[i][0]*(1-a)+path[i+1][0]*a,y=path[i][1]*(1-a)+path[i+1][1]*a;
- return [(tool==='pickaxe'||tool==='shovel')?x*s:x,y]
+ return [(tool==='sword'||tool==='pickaxe'||tool==='shovel')?x*s:x,y]
 }
 let seed=650,rand=()=>((seed=seed*16807%2147483647)/2147483647),tau=Math.PI*2,paused=false,time=0,prev=performance.now(),dustOn=true;
 let n=1850,geo=new T.BufferGeometry(),pos=new Float32Array(n*3),rgb=new Float32Array(n*3),sz=new Float32Array(n),dots=[];
@@ -27,7 +27,7 @@ function frame(t){
  }
  for(let k in geo.attributes)geo.attributes[k].needsUpdate=true
  let x=Math.max(0,Math.min(8.1,(t-.055)*12.4))
- for(let {sp,s,z} of flares){let [px,py]=trace(Math.min(1,x/8),s);sp.visible=s===1||tool==="shovel"||tool==="pickaxe";sp.position.set(px,py,z*(x<1.4?1.75:1.05));sp.scale.setScalar(3.4+.7*Math.sin(t*23));sp.material.opacity=.8*Math.max(0,Math.min(1,t*17,(.79-t)*11))}
+ for(let {sp,s,z} of flares){let [px,py]=trace(Math.min(1,x/8),s);sp.visible=tool==="sword"||s===1||tool==="shovel"||tool==="pickaxe";sp.position.set(px,py,z*(x<1.4?1.75:1.05));sp.scale.setScalar(3.4+.7*Math.sin(t*23));sp.material.opacity=.8*Math.max(0,Math.min(1,t*17,(.79-t)*11))}
  paint()
 }
 function toggle(){paused=!paused;play.textContent=paused?'播放':'暂停'}
